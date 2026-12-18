@@ -50,7 +50,7 @@ Riavviare Vite dopo aver modificato la variabile. Avviare il backend e MongoDB s
 
 Importare il progetto su Vercel e impostare `PROXY_TARGET` nelle variabili
 d'ambiente del progetto con l'URL pubblico del backend, per esempio
-`https://api.example.com`. Il backend deve essere raggiungibile da Vercel:
+`https://api.example.com`, senza barra finale. Il backend deve essere raggiungibile da Vercel:
 `localhost` indica il server di Vercel, non il computer locale. La configurazione
 inoltra `/api/*` al backend rimuovendo il prefisso `/api` e supporta le rotte
 del frontend. Dopo aver cambiato la variabile, eseguire un nuovo deploy.

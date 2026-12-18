@@ -9,6 +9,8 @@ const emit = defineEmits<{ edit: [event: MouseEvent]; refund: [message: string];
 const store = useExpenses()
 const expanded = ref(false)
 const confirmingDelete = ref(false)
+const celebratedShare = ref<string | null>(null)
+const celebrationKey = ref(0)
 const deleteButton = ref<HTMLButtonElement>()
 const keepButton = ref<HTMLButtonElement>()
 const amounts = computed(() => expenseAmounts(props.expense))
@@ -24,6 +26,8 @@ async function toggleDelete() {
 function toggleRefund(share: Share, name: string) {
   const wasReceived = share.received
   store.toggleRefund(props.expense.id, share.id)
+  celebratedShare.value = wasReceived ? null : share.id
+  if (!wasReceived) celebrationKey.value++
   const action = wasReceived ? 'Rimborso annullato' : 'Rimborso ricevuto'
   const result = amounts.value.pending === 0 ? ' Spesa pareggiata.' : ''
   emit('refund', `${action}. ${name}, ${euro(share.amount)}.${result}`)
@@ -56,7 +60,7 @@ function toggleRefund(share: Share, name: string) {
           "
           @click="expanded = !expanded"
         >
-          {{ amounts.pending ? euro(amounts.pending) + ' da ricevere' : 'Pareggiata' }}
+          {{ amounts.pending ? euro(amounts.pending) + ' da ricevere' : 'Pareggiata 🎉' }}
           <span class="chevron down" :class="{ flipped: expanded }" aria-hidden="true"></span>
         </button>
       </div>
@@ -126,7 +130,7 @@ function toggleRefund(share: Share, name: string) {
               <div class="split-card refund-card">
                 <div class="refund-person">
                   <strong>{{ share.name || 'Persona ' + (index + 1) }}</strong>
-                  <span>{{ share.received ? 'Ricevuto' : 'In attesa' }}</span>
+                  <span>{{ share.received ? 'Ricevuto ✨' : 'In attesa' }}</span>
                 </div>
                 <strong class="refund-amount">{{ euro(share.amount) }}</strong>
                 <button
@@ -139,6 +143,11 @@ function toggleRefund(share: Share, name: string) {
                   "
                   @click="toggleRefund(share, share.name || 'Persona ' + (index + 1))"
                 >
+                  <span v-if="share.received && celebratedShare === share.id" :key="celebrationKey" class="refund-firework" aria-hidden="true">
+                    <span v-for="n in 16" :key="n" class="firework-particle" :style="{ '--i': n }"></span>
+                    <span class="firework-ring"></span>
+                    <span class="firework-ring firework-ring-late"></span>
+                  </span>
                   {{ share.received ? 'Annulla rimborso' : 'Segna ricevuto' }}
                 </button>
               </div>

@@ -1504,3 +1504,64 @@ h2 {
     transition: none !important;
   }
 }
+
+/* Piccoli accenti per rendere il registro più caloroso. */
+:root { --blue: #5146bd; --blue-hover: #3d329d; --line: #e4dfe8; }
+body { background: #faf7f2; }
+.masthead { background: #fffaf4; }
+.brand-mark { background: #5146bd; transform: rotate(-5deg); }
+.total-card { border-radius: 16px; }
+.spent-card { background: #37306c; border-color: #37306c; }
+.pending-card { background: #f2efff; border-color: #ded8f5; }
+.day-entries { border-radius: 14px; }
+.refund-node[data-received] .refund-card { background: #eaf8ed; border-color: #a9d8b7; }
+/* Il lampo nasce dal pulsante della quota. */
+.refund-action { position: relative; }
+ .refund-firework {
+  position: absolute;
+  z-index: 3;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.firework-particle {
+  --angle: calc(var(--i) * 22.5deg);
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 12px;
+  border-radius: 4px;
+  background: #e78347;
+  transform: rotate(var(--angle)) translateY(-12px) scale(0);
+  animation: particle-burst 850ms cubic-bezier(.15, .65, .25, 1) both;
+  animation-delay: 0ms;
+}
+.firework-particle:nth-child(3n) { animation-delay: 55ms; background: #8d70dc; border-radius: 50%; width: 7px; height: 7px; }
+.firework-particle:nth-child(3n + 1) { animation-delay: 110ms; background: #e66c87; }
+.firework-particle:nth-child(4n) { background: #e9b33d; height: 9px; }
+.firework-ring {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  left: -14px;
+  top: -14px;
+  border: 2px solid #e8ad45;
+  border-radius: 50%;
+  animation: ring-burst 700ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.firework-ring-late { border-color: #9c83df; animation-delay: 130ms; }
+@keyframes particle-burst {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(-12px) scale(.2); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(-65px) rotate(90deg) scale(.5); }
+}
+@keyframes ring-burst {
+  from { opacity: .8; transform: scale(.3); }
+  to { opacity: 0; transform: scale(3.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refund-firework { display: none; }
+}

@@ -232,19 +232,19 @@ function removeExpense(id: string) {
 
     <dl class="totals" aria-label="Totali del periodo">
       <div class="total-card spent-card">
-        <dt>Speso</dt>
+        <dt>Speso <span aria-hidden="true">💸</span></dt>
         <dd :key="totals.spent" class="updated-value">{{ euro(totals.spent) }}</dd>
       </div>
       <div class="total-card pending-card">
-        <dt>Da ricevere</dt>
+        <dt>Da ricevere <span aria-hidden="true">🤝</span></dt>
         <dd :key="totals.pending" class="updated-value">{{ euro(totals.pending) }}</dd>
       </div>
       <div class="total-card avoidable-card" :class="{ 'has-avoidable': totals.avoidable > 0 }">
-        <dt>Evitabili</dt>
+        <dt>Evitabili <span aria-hidden="true">🙈</span></dt>
         <dd>
           <span :key="totals.avoidable" class="updated-value">{{ euro(totals.avoidable) }}</span>
           <span v-if="totals.avoidable > 0" class="avoidable-comment"
-            >Potevano restare in tasca.</span
+            >Applausi: potevano essere ancora sul tuo conto.</span
           >
         </dd>
       </div>
@@ -277,7 +277,7 @@ function removeExpense(id: string) {
 
         <div v-if="!visible.length" class="empty-state">
           <span class="empty-icon" aria-hidden="true"><span></span></span>
-          <p>Nessuna spesa in questo periodo</p>
+          <p>Nessuna spesa in questo periodo ✨</p>
         </div>
       </div>
     </section>

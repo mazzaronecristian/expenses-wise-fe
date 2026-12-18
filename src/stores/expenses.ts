@@ -1,101 +1,117 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Expense } from '../expenseMath'
+import { ApiError, expensesApi } from '../services/expensesApi'
+import type { ExpenseInput } from '../services/expensesApi'
 
-const archiveKey = 'expenses-wise-v2'
 export const defaultCategory = 'Altro'
-
-interface Archive {
-  categories: string[]
-  expenses: Expense[]
-}
-
+export class ExpenseConflictError extends Error {}
 export function categoryKey(name: string) {
   return name.trim().normalize('NFC').toLocaleLowerCase('it-IT')
 }
 
 export const useExpenses = defineStore('expenses', () => {
-  const initial: Archive = { categories: [defaultCategory], expenses: [] }
-  const storageError = ref('')
-  let archiveUnreadable = false
-
-  try {
-    const saved = localStorage.getItem(archiveKey)
-    if (saved !== null) {
-      const archive = JSON.parse(saved) as Archive
-      if (
-        !Array.isArray(archive.categories) ||
-        !archive.categories.includes(defaultCategory) ||
-        !Array.isArray(archive.expenses)
-      ) {
-        throw new Error('Invalid archive')
-      }
-      Object.assign(initial, archive)
-    }
-  } catch {
-    archiveUnreadable = true
-    storageError.value = 'Impossibile leggere l’archivio. Le modifiche resteranno in questa scheda.'
+  const expenses = ref<Expense[]>([])
+  const sessionCategories = ref<string[]>([])
+  const loading = ref(false)
+  const loaded = ref(false)
+  const error = ref('')
+  const busyIds = ref<string[]>([])
+  let generation = 0
+  function reset() {
+    generation++
+    expenses.value = []
+    sessionCategories.value = []
+    loading.value = false
+    loaded.value = false
+    error.value = ''
+    busyIds.value = []
   }
-
-  const categories = ref(initial.categories)
-  const expenses = ref(initial.expenses)
-
-  function persist() {
-    if (archiveUnreadable) return
-
-    try {
-      localStorage.setItem(
-        archiveKey,
-        JSON.stringify({
-          categories: categories.value,
-          expenses: expenses.value,
-        }),
-      )
-      storageError.value = ''
-    } catch {
-      storageError.value = 'Salvataggio non riuscito. Le modifiche resteranno in questa scheda.'
+  const categories = computed(() => {
+    const result = [defaultCategory]
+    for (const name of [...expenses.value.map((expense) => expense.category), ...sessionCategories.value]) {
+      if (name && !result.some((category) => categoryKey(category) === categoryKey(name))) result.push(name)
     }
-  }
+    return result
+  })
 
   function addCategory(input: string) {
     const name = input.trim()
     if (!name) return 'Inserisci un nome per la categoria.'
-    if (categories.value.some((category) => categoryKey(category) === categoryKey(name))) {
-      return 'Esiste già una categoria con questo nome.'
-    }
-
-    categories.value.push(name)
-    persist()
+    if (categories.value.some((category) => categoryKey(category) === categoryKey(name))) return 'Esiste già una categoria con questo nome.'
+    sessionCategories.value.push(name)
   }
 
-  function saveExpense(expense: Expense) {
+  function replace(expense: Expense) {
     const index = expenses.value.findIndex(({ id }) => id === expense.id)
-    if (index === -1) expenses.value.unshift(expense)
+    if (index < 0) expenses.value.push(expense)
     else expenses.value.splice(index, 1, expense)
-    persist()
   }
 
-  function removeExpense(id: string) {
-    expenses.value = expenses.value.filter((expense) => expense.id !== id)
-    persist()
+  async function load() {
+    if (loading.value || busyIds.value.length) return
+    const current = generation
+    loading.value = true
+    error.value = ''
+    try {
+      const result = await expensesApi.list()
+      if (current !== generation) return
+      expenses.value = result
+      loaded.value = true
+    } catch (cause) {
+      if (current === generation) error.value = cause instanceof Error ? cause.message : 'Impossibile caricare le spese.'
+    } finally { if (current === generation) loading.value = false }
   }
 
-  function toggleRefund(expenseId: string, shareId: string) {
-    const expense = expenses.value.find(({ id }) => id === expenseId)
-    const share = expense?.shares.find(({ id }) => id === shareId)
-    if (!share) return
-
-    share.received = !share.received
-    persist()
+  async function refresh(id: string) {
+    const current = generation
+    try { const expense = await expensesApi.get(id); if (current === generation) replace(expense) }
+    catch (cause) {
+      if (current !== generation) throw cause
+      if (cause instanceof ApiError && cause.status === 404) expenses.value = expenses.value.filter((expense) => expense.id !== id)
+      else throw cause
+    }
   }
 
-  return {
-    categories,
-    expenses,
-    storageError,
-    addCategory,
-    saveExpense,
-    removeExpense,
-    toggleRefund,
+  async function run<T>(id: string, operation: () => Promise<T>): Promise<T> {
+    const current = generation
+    if (busyIds.value.includes(id)) throw new Error('Operazione già in corso.')
+    error.value = ''
+    busyIds.value.push(id)
+    try { return await operation() }
+    catch (cause) {
+      if (current === generation && cause instanceof ApiError && cause.status === 409) {
+        try { await refresh(id) } catch { throw new ExpenseConflictError('La spesa è stata modificata. Impossibile ricaricarla: chiudi la finestra e ricarica le spese.') }
+        throw new ExpenseConflictError('La spesa è stata modificata. Chiudi e riapri la spesa per riprovare con i dati aggiornati.')
+      }
+      throw cause
+    } finally { if (current === generation) busyIds.value = busyIds.value.filter((busyId) => busyId !== id) }
   }
+
+  async function saveExpense(input: ExpenseInput, id?: string) {
+    const current = generation
+    return run(id ?? 'new', async () => {
+      const saved = id ? await expensesApi.update(id, input) : await expensesApi.create(input)
+      if (current === generation) replace(saved)
+      return saved
+    })
+  }
+  async function removeExpense(id: string) {
+    const current = generation
+    await run(id, async () => {
+      await expensesApi.remove(id)
+      if (current === generation) expenses.value = expenses.value.filter((expense) => expense.id !== id)
+    })
+  }
+  async function toggleRefund(expenseId: string, shareId: string) {
+    const current = generation
+    await run(expenseId, async () => {
+      const share = expenses.value.find(({ id }) => id === expenseId)?.shares.find(({ id }) => id === shareId)
+      if (!share) throw new Error('Quota non trovata. Ricarica le spese e riprova.')
+      const received = !share.received
+      await expensesApi.setRefund(expenseId, shareId, received)
+      if (current === generation) share.received = received
+    })
+  }
+  return { categories, expenses, loading, loaded, error, busyIds, addCategory, load, saveExpense, removeExpense, toggleRefund, reset }
 })

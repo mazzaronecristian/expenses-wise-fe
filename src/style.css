@@ -1565,3 +1565,18 @@ body { background: #faf7f2; }
 @media (prefers-reduced-motion: reduce) {
   .refund-firework { display: none; }
 }
+
+.masthead-inner { justify-content: space-between; gap: 16px; }
+.logout-button { min-height: 40px; }
+.auth-workspace { width: min(100% - 40px, 460px); margin: 0 auto; padding: clamp(48px, 10vh, 100px) 0 64px; }
+.auth-card { padding: clamp(25px, 6vw, 40px); border: 1px solid var(--line); border-radius: 18px; background: #fffdfa; box-shadow: 0 14px 45px #37306c0d; }
+.auth-eyebrow { margin-bottom: 16px; color: var(--blue); font-size: .73rem; font-weight: 750; letter-spacing: .1em; }
+.auth-card h1 { font-size: clamp(2.2rem, 8vw, 3rem); }
+.auth-intro { margin-top: 12px; color: var(--muted); line-height: 1.5; }
+.auth-form { display: grid; gap: 17px; margin-top: 30px; }
+.auth-form .form-hint, .auth-form .form-error { margin-top: -8px; }
+.auth-submit { width: 100%; margin-top: 5px; }
+.auth-notice { margin-top: 20px; padding: 12px; border-radius: 8px; background: #f2efff; color: #37306c; font-size: .9rem; }
+.auth-switch { margin-top: 24px; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.auth-switch button { padding: 4px; border: 0; background: transparent; color: var(--blue); font-weight: 700; }
+.auth-switch button:hover { text-decoration: underline; }

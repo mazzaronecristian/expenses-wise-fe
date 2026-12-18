@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { equalShares, euro, parseCents, today, uid, validDate } from '../expenseMath'
 import type { Expense, Share, SplitMode } from '../expenseMath'
-import { defaultCategory, useExpenses } from '../stores/expenses'
+import { defaultCategory, ExpenseConflictError, useExpenses } from '../stores/expenses'
 import CategoryPicker from './CategoryPicker.vue'
 
 const props = defineProps<{ expense: Expense | null }>()
@@ -81,6 +81,8 @@ const peopleInput = ref<HTMLInputElement>()
 const descriptionInput = ref<HTMLInputElement>()
 const errorText = ref<HTMLElement>()
 const error = ref('')
+const saving = ref(false)
+const conflicted = ref(false)
 let nodePositions = new Map<Element, number>()
 const layoutMotions = new WeakMap<HTMLElement, Animation>()
 const arrivalEase = 'cubic-bezier(.16, 1, .3, 1)'
@@ -272,6 +274,7 @@ onMounted(() => {
 })
 
 function close() {
+  if (saving.value) return
   dialog.value?.close()
   emit('close')
 }
@@ -282,7 +285,8 @@ async function fail(message: string) {
   errorText.value?.focus()
 }
 
-function save() {
+async function save() {
+  if (saving.value || conflicted.value) return
   error.value = ''
   const expenseAmount = total.value
   if (!description.value.trim()) return fail('Inserisci una descrizione.')
@@ -309,8 +313,9 @@ function save() {
     }))
   }
 
-  store.saveExpense({
-    id: original?.id ?? uid(),
+  saving.value = true
+  try {
+    await store.saveExpense({
     description: description.value.trim(),
     amount: locked && original ? original.amount : expenseAmount,
     date: date.value,
@@ -318,10 +323,16 @@ function save() {
     avoidable: avoidable.value,
     splitMode: shared.value ? mode.value : null,
     shares,
-  })
+    }, original?.id)
 
-  dialog.value?.close()
-  emit('saved', date.value)
+    dialog.value?.close()
+    emit('saved', date.value)
+  } catch (cause) {
+    conflicted.value = cause instanceof ExpenseConflictError
+    await fail(cause instanceof Error ? cause.message : 'Impossibile salvare la spesa.')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -498,7 +509,7 @@ function save() {
           <button type="button" class="button secondary cancel-action" @click="close">
             Annulla
           </button>
-          <button type="submit" class="button primary">Salva spesa</button>
+          <button type="submit" class="button primary" :disabled="saving || conflicted">{{ saving ? 'Salvataggio…' : 'Salva spesa' }}</button>
         </footer>
       </form>
     </div>

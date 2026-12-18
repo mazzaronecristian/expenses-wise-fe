@@ -35,6 +35,32 @@ npm install
 npm run dev
 ```
 
+Il frontend usa le API delle spese tramite il proxy Vite `/api`, inoltrato per
+default a `http://localhost:8080`. Per cambiare destinazione, impostare la
+variabile d'ambiente `PROXY_TARGET`, anche in un file `.env.local`, ad esempio:
+
+```sh
+PROXY_TARGET=http://localhost:3000
+```
+
+Riavviare Vite dopo aver modificato la variabile. Avviare il backend e MongoDB seguendo
+`src/services/documentazioneApi.md`.
+
+### Deploy su Vercel
+
+Importare il progetto su Vercel e impostare `PROXY_TARGET` nelle variabili
+d'ambiente del progetto con l'URL pubblico del backend, per esempio
+`https://api.example.com`. Il backend deve essere raggiungibile da Vercel:
+`localhost` indica il server di Vercel, non il computer locale. La configurazione
+inoltra `/api/*` al backend rimuovendo il prefisso `/api` e supporta le rotte
+del frontend. Dopo aver cambiato la variabile, eseguire un nuovo deploy.
+
+Su altri hosting configurare il server web in modo equivalente.
+
+Le spese vengono lette e salvate sul server; il precedente archivio locale non
+viene importato. Le categorie sono ricavate dalle spese salvate: una nuova
+categoria resta disponibile dopo il ricaricamento quando è usata da una spesa.
+
 ### Type-Check, Compile and Minify for Production
 
 ```sh
@@ -46,3 +72,7 @@ npm run build
 ```sh
 npm run lint
 ```
+
+### Autenticazione
+
+Registrati o accedi con email e password. Il JWT e la sua scadenza sono conservati nel `localStorage` del browser; la password non viene memorizzata. Il logout elimina la sessione locale. Alla scadenza del token o quando il server lo rifiuta, è necessario accedere nuovamente. Il backend non prevede refresh o revoca del token. In produzione usare HTTPS e inoltrare `/api` al backend sulla stessa origine.

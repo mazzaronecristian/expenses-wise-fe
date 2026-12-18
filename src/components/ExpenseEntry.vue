@@ -4,7 +4,7 @@ import { euro, expenseAmounts } from '../expenseMath'
 import type { Expense, Share } from '../expenseMath'
 import { useExpenses } from '../stores/expenses'
 
-const props = defineProps<{ expense: Expense }>()
+const props = defineProps<{ expense: Expense; busy: boolean }>()
 const emit = defineEmits<{ edit: [event: MouseEvent]; refund: [message: string]; remove: [] }>()
 const store = useExpenses()
 const expanded = ref(false)
@@ -23,14 +23,18 @@ async function toggleDelete() {
   target?.focus()
 }
 
-function toggleRefund(share: Share, name: string) {
+async function toggleRefund(share: Share, name: string) {
   const wasReceived = share.received
-  store.toggleRefund(props.expense.id, share.id)
+  try {
+  await store.toggleRefund(props.expense.id, share.id)
   celebratedShare.value = wasReceived ? null : share.id
   if (!wasReceived) celebrationKey.value++
   const action = wasReceived ? 'Rimborso annullato' : 'Rimborso ricevuto'
   const result = amounts.value.pending === 0 ? ' Spesa pareggiata.' : ''
   emit('refund', `${action}. ${name}, ${euro(share.amount)}.${result}`)
+  } catch (cause) {
+    store.error = cause instanceof Error ? cause.message : 'Impossibile aggiornare il rimborso.'
+  }
 }
 </script>
 
@@ -70,6 +74,7 @@ function toggleRefund(share: Share, name: string) {
           type="button"
           :aria-label="'Modifica ' + expense.description"
           title="Modifica"
+          :disabled="busy"
           @click="emit('edit', $event)"
         >
           <span class="pencil-icon" aria-hidden="true"></span>
@@ -83,6 +88,7 @@ function toggleRefund(share: Share, name: string) {
           :aria-expanded="confirmingDelete"
           :aria-controls="'delete-confirmation-' + expense.id"
           title="Elimina"
+          :disabled="busy"
           @click="toggleDelete"
         >
           <span class="trash-icon" aria-hidden="true"></span>
@@ -106,7 +112,7 @@ function toggleRefund(share: Share, name: string) {
           <button ref="keepButton" class="button secondary" type="button" @click="toggleDelete">
             Mantieni
           </button>
-          <button class="button danger" type="button" @click="emit('remove')">Elimina spesa</button>
+          <button class="button danger" type="button" :disabled="busy" @click="emit('remove')">Elimina spesa</button>
         </div>
       </div>
     </Transition>
@@ -136,6 +142,7 @@ function toggleRefund(share: Share, name: string) {
                 <button
                   type="button"
                   class="button secondary refund-action"
+                  :disabled="busy"
                   :aria-label="
                     (share.received ? 'Annulla rimborso' : 'Segna ricevuto') +
                     ', ' +
